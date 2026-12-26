@@ -1,1 +1,93 @@
-
+function drawOrca(o){
+ ctx.save();ctx.translate(o.x,o.y);
+ ctx.fillStyle='#101c2c';ctx.beginPath();ctx.ellipse(0,0,43,20,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='white';ctx.beginPath();ctx.ellipse(12,8,17,7,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(22,-6,3,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#101c2c';ctx.beginPath();ctx.moveTo(-8,-15);ctx.lineTo(0,-35);ctx.lineTo(8,-14);ctx.fill();
+ ctx.beginPath();ctx.moveTo(-35,0);ctx.lineTo(-53,-12);ctx.lineTo(-48,9);ctx.fill();
+ ctx.restore();
+}
+function background(){
+ let g=ctx.createLinearGradient(0,0,0,H);
+ g.addColorStop(0,'#63c9f1');g.addColorStop(1,'#d7f6ff');
+ ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ // снежные горы
+ ctx.fillStyle='#effcff';
+ for(let i=0;i<5;i++){
+ let x=((i*W*.32-world*.12)%(W+200))-100;
+ ctx.beginPath();ctx.moveTo(x,H*.48);ctx.lineTo(x+110,H*.16);ctx.lineTo(x+240,H*.48);ctx.fill();
+ }
+ // вода
+ ctx.fillStyle='#087eb4';ctx.fillRect(0,waterY,W,H-waterY);
+ ctx.fillStyle='#54d8f1';
+ for(let i=0;i<8;i++){
+ let x=(i*145-world*.7)%(W+100);
+ ctx.fillRect(x,waterY+18,70,3);
+ }
+}
+function gameOver(){
+ state='over';
+ best=Math.max(best,score);localStorage.setItem('penguinBest',best);bestEl.textContent=best;
+ screen.style.display='flex';
+ screen.querySelector('.panel').innerHTML=
+ `<div style="font-size:50px">🐋</div><h1>Косатки догнали!</h1>
+ <p>Твой результат: <b>${score} м</b><br>Лучший результат: <b>${best} м</b></p>
+ <button id="again">ЕЩЁ РАЗ</button><p class="small">Попробуй продержаться дольше!</p>`;
+ document.getElementById('again').onclick=start;
+}
+function update(dt){
+ if(state!=='playing')return;
+ world+=dt*100;
+ player.vy+=H*1.65*dt;
+ let oldY=player.y;
+ player.y+=player.vy*dt;
+ player.x=W*.24;
+ if(player.spin>0){player.angle+=Math.min(player.spin,dt*13);player.spin=Math.max(0,player.spin-dt*13)}
+ else player.angle*=.97;
+ // облака медленно движутся вниз относительно полёта
+ for(const c of clouds){
+  c.y+=dt*(player.vy<0?35:65);
+  if(player.vy>0 && oldY+27<=c.y && player.y+27>=c.y && player.x>c.x-25 && player.x<c.x+c.w+25){
+   player.y=c.y-29;player.vy=-H*.83;c.used=true;
+   score+=20;scoreEl.textContent=score;
+   for(let i=0;i<8;i++)particles.push({x:player.x,y:c.y,vx:rand(-90,90),vy:rand(-130,-20),life:.5});
+  }
+  if(c.y>H+30){c.y=rand(-H*.25,-20);c.x=rand(W*.15,W*.85);c.w=rand(85,135);c.used=false}
+ }
+ // счёт за высоту и полёт
+ score=Math.max(score,Math.floor(world/12));scoreEl.textContent=score;
+ if(player.y>waterY-5){
+  fallTime+=dt;
+  if(orcas.length===0)orcas.push({x:player.x+W*.65,y:waterY+45});
+ }else fallTime=0;
+ for(const o of orcas){
+  o.x+=(player.x-o.x)*dt*.48;
+  o.y+=(waterY+35-o.y)*dt*2;
+  if(fallTime>2.5)gameOver();
+ }
+ particles=particles.filter(p=>p.life>0);
+ for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt}
+ if(player.y>H+80)gameOver();
+}
+function render(){
+ background();
+ // стартовая ледяная горка
+ ctx.fillStyle='#e8fbff';ctx.beginPath();ctx.moveTo(0,H*.52);ctx.quadraticCurveTo(W*.13,H*.62,W*.3,H*.66);ctx.lineTo(W*.3,H*.7);ctx.lineTo(0,H*.59);ctx.fill();
+ clouds.forEach(drawCloud);
+ particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life*2);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(p.x,p.y,4,0,7);ctx.fill();ctx.globalAlpha=1});
+ drawPenguin();
+ orcas.forEach(drawOrca);
+ if(state==='playing'&&fallTime>0){
+ ctx.fillStyle='#fff';ctx.font='bold 18px Arial';ctx.textAlign='center';
+ ctx.fillText('ОСТОРОЖНО! КОСАТКИ!',W/2,waterY-25);
+ }
+}
+function loop(t){
+ let dt=Math.min((t-last)/1000||0,.035);last=t;
+ update(dt);render();requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+   </html>
